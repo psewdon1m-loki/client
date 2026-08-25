@@ -1,0 +1,43 @@
+<Window x:Class="Client.App.Win.InputDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="новое подключение"
+        Width="483"
+        Height="330"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner"
+        Background="#1E1E1E"
+        Foreground="#FFFFFF"
+        FontFamily="CD Ovuer, ./Assets/Fonts/#CD Ovuer, pack://application:,,,/Assets/Fonts/#CD Ovuer">
+    <Window.Resources>
+        <Style TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#FFFFFF" />
+            <Setter Property="BorderBrush" Value="#FFFFFF" />
+            <Setter Property="BorderThickness" Value="0,0,0,2" />
+            <Setter Property="Padding" Value="2" />
+            <Setter Property="FontSize" Value="27" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+    </Window.Resources>
+    <Grid Background="#000000">
+        <Image Source="Assets/Backgrounds/add-connection-background.png" Stretch="UniformToFill" IsHitTestVisible="False" />
+        <Border Margin="20" Padding="24" Background="Transparent" CornerRadius="8">
+            <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock Text="вставь vless:// или ссылку подписки" FontSize="27" Foreground="#FFFFFF" TextWrapping="Wrap" />
+            <TextBox x:Name="InputBox" Grid.Row="1" Margin="0,16" AcceptsReturn="True" TextWrapping="Wrap"
+                     VerticalScrollBarVisibility="Auto" Background="#080808" Foreground="#FFFFFF"
+                     CaretBrush="#FFFFFF" BorderBrush="#FFFFFF" BorderThickness="1" FontSize="27" Padding="8" />
+            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="отмена" Margin="0,0,24,0" Click="Cancel_Click" />
+                <Button Content="добавить" Click="Ok_Click" />
+            </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

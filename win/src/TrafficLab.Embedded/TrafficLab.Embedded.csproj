@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AssemblyName>LokiTrafficLab</AssemblyName>
+    <RootNamespace>LokiTrafficLab</RootNamespace>
+    <Version>3.6.0</Version>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <DefineConstants>$(DefineConstants);TRAFFICLAB_EMBEDDED</DefineConstants>
+    <NoWarn>$(NoWarn);CA2252</NoWarn>
+    <TrafficLabSourceRoot Condition="'$(TrafficLabSourceRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\..\traffic-lab\src\TrafficLab.ProfileRunner</TrafficLabSourceRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(TrafficLabSourceRoot)\*.cs"
+             Exclude="$(TrafficLabSourceRoot)\PortableGui.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.26" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.12" />
+  </ItemGroup>
+
+  <Target Name="ValidateTrafficLabSource" BeforeTargets="CoreCompile">
+    <Error Condition="!Exists('$(TrafficLabSourceRoot)\EmbeddedAnalyticsRunner.cs')"
+           Text="Pinned TrafficLab source was not found at $(TrafficLabSourceRoot). Checkout psewdon1m-loki/traffic-lab at the revision documented by client CI or set TrafficLabSourceRoot." />
+  </Target>
+</Project>

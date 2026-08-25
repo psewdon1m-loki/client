@@ -1,4 +1,4 @@
-# Loki Windows Client
+# Cake Proxy VPN Windows Client
 
 Minimal Windows client for Xray-based proxy connections with Russia-first routing defaults.
 
@@ -30,7 +30,8 @@ Development follows https://github.com/psewdon1m/STANDART.git:
 
 ## Build
 
-The client workspace expects a .NET 8 SDK. From `client/`, a local SDK can be used from `.dotnet/dotnet.exe`.
+The Windows client workspace expects a .NET 8 SDK. Run these commands from
+`client/win/`; a local SDK can be used from `.dotnet/dotnet.exe`.
 
 ```powershell
 .\.dotnet\dotnet.exe restore Client.sln

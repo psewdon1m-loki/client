@@ -325,7 +325,7 @@
 
 Вход:
 
-- Реальный subscription URL: `https://loki-panel.shmoza.net:8000/sub/SzlYMlI3TDVNNFE4WjFQQiwxNzc4MzMyNjQ3lGVgfDSRJi`.
+- Реальный subscription URL хранится только в локальном игнорируемом smoke-скрипте; в репозитории используется `https://panel.example.invalid/sub/<subscription-token>`.
 - Внутри subscription обнаружены 2 VLESS профиля:
   - `secure sh` на `199.68.196.107:8021`;
   - `secure nd` на `31.172.78.81:8021`.

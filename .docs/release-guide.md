@@ -4,7 +4,7 @@ This guide describes the production release process for the Windows client:
 version bump, installer build, GitHub Release assets, update manifest, and
 verification.
 
-Run all commands from the `client/` directory unless another path is shown.
+Run all commands from the `client/win/` directory unless another path is shown.
 
 ## Release Model
 
@@ -21,17 +21,37 @@ The client supports two distribution paths:
 User data is stored separately from app binaries:
 
 ```text
-%LOCALAPPDATA%\Programs\Loki Proxy VPN   app binaries
+%LOCALAPPDATA%\Programs\Cake Proxy VPN   app binaries
 %LOCALAPPDATA%\LokiClient                user data, settings, identity, rules
 ```
 
-Installer updates must not delete `%LOCALAPPDATA%\LokiClient`. This keeps:
+Normal installer updates must not delete `%LOCALAPPDATA%\LokiClient`. This keeps:
 
 - connections and imported subscriptions;
 - active routing mode and local rule-set updates;
 - telemetry identity and client id;
 - watcher/updater endpoint overrides;
 - user settings such as auto updates and logs upload.
+
+### One-time migration in 0.1.68
+
+Version `0.1.68` intentionally contains `production-state-reset-v1`. On the
+first application start after this code reaches a device, the client deletes
+the old contents of `%LOCALAPPDATA%\LokiClient`, writes a durable migration
+marker, creates a new device identity and opens the first-launch welcome guide.
+The old profiles, subscriptions, Watcher client id/secret, settings and
+last-known-good Xray configuration are not migrated.
+
+This reset is performed by the application before storage, telemetry or the
+main controller are initialized. It runs exactly once per Windows user. The
+migration marker is retained under `LokiClient\migrations`, so all later
+updates use the normal state-preserving path. After the welcome guide, the
+`Инициализация` action enrolls the new identity with Watcher and asks Watcher
+to create and bind a new managed, refreshable connection.
+
+Do not remove or rename `production-state-reset-v1` in later releases until
+the legacy installed population has been migrated. Do not reuse that id for a
+different migration.
 
 ## Prerequisites
 
@@ -41,7 +61,22 @@ Install or verify:
 - .NET 8 SDK.
 - Inno Setup 6 with `ISCC.exe` available in `PATH`.
 - Git LFS configured for the client repository.
-- Access to the GitHub repository `psewdon1m-loki/pc-client`.
+- Access to the GitHub repository `psewdon1m-loki/client`.
+- Production Authenticode certificate and timestamp service access.
+- RSA private key for detached `manifest.json` signing.
+
+The tag workflow requires these repository settings:
+
+```text
+secret CLIENT_CODESIGN_PFX_BASE64
+secret CLIENT_CODESIGN_PASSWORD
+secret CLIENT_MANIFEST_SIGNING_KEY_PEM
+variable CLIENT_WATCHER_ENDPOINT=https://<production-watcher-origin>
+```
+
+The workflow derives the public manifest key from the private key and creates
+the ignored `loki.env` before build. A production tag therefore cannot silently
+publish a client that falls back to localhost or accepts unsigned manifests.
 
 Use the local SDK when present:
 
@@ -63,15 +98,18 @@ src\Client.App.Win\loki.env
 Production example:
 
 ```env
-LOKI_TELEMETRY_ENDPOINT=https://loki-p-watcher.shmoza.net
-LOKI_TELEMETRY_SNI=loki-p-watcher.shmoza.net
+LOKI_WATCHER_ENDPOINT=https://cake.shmoza.net
+LOKI_WATCHER_SNI=cake.shmoza.net
+LOKI_TELEMETRY_ENDPOINT=https://cake.shmoza.net
+LOKI_TELEMETRY_SNI=cake.shmoza.net
 LOKI_TELEMETRY_UPLOAD_INTERVAL_MINUTES=60
 LOKI_TELEMETRY_COMMAND_POLL_SECONDS=300
-LOKI_UPDATE_MANIFEST_URL=https://loki-p-watcher.shmoza.net/manifest.json
-LOKI_UPDATE_FALLBACK_MANIFEST_URL=https://github.com/psewdon1m-loki/pc-client/releases/latest/download/manifest.json
+LOKI_UPDATE_REPOSITORY=psewdon1m-loki/client
+LOKI_UPDATE_MANIFEST_URL=https://github.com/psewdon1m-loki/client/releases/latest/download/manifest.json
+LOKI_UPDATE_FALLBACK_MANIFEST_URL=https://cake.shmoza.net/manifest.json
 LOKI_UPDATE_CHANNEL=stable
 LOKI_UPDATE_CHECK_INTERVAL_MINUTES=360
-LOKI_UPDATE_PUBLIC_KEY_PEM=
+LOKI_UPDATE_PUBLIC_KEY_PEM=<matching RSA public key in PEM form>
 ```
 
 `loki.env` is ignored by git and must not be committed. The app project copies
@@ -156,37 +194,45 @@ If `ISCC.exe` is not found, install Inno Setup 6 or add it to `PATH`.
 
 ## Prepare GitHub Release Assets
 
-Generate the release directory:
+Generate the release directory and detached manifest signature:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\prepare-release.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\prepare-release.ps1 `
+  -ManifestSigningPrivateKeyPath <path-to-private-key.pem>
 ```
 
 Default production arguments are:
 
 ```text
-Repository:      psewdon1m-loki/pc-client
+Repository:      psewdon1m-loki/client
 Channel:         stable
 Runtime:         win-x64
-WatcherEndpoint: https://loki-p-watcher.shmoza.net
-WatcherSni:      loki-p-watcher.shmoza.net
+MinimumVersion:  0.1.68
+WatcherEndpoint: https://cake.shmoza.net
+WatcherSni:      cake.shmoza.net
 Rule sets:       russia-smart, global, whitelist, blacklist
 ```
+
+Keep `MinimumVersion` at `0.1.68` for later normal releases. This preserves the
+legacy-device migration floor without making every post-migration update a new
+mandatory reset boundary.
 
 Override when needed:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\prepare-release.ps1 `
-  -Repository "psewdon1m-loki/pc-client" `
+  -Repository "psewdon1m-loki/client" `
   -Channel "stable" `
-  -WatcherEndpoint "https://loki-p-watcher.shmoza.net" `
-  -WatcherSni "loki-p-watcher.shmoza.net"
+  -WatcherEndpoint "https://cake.shmoza.net" `
+  -WatcherSni "cake.shmoza.net"
 ```
 
 Output:
 
 ```text
 artifacts\release\manifest.json
+artifacts\release\manifest.json.sig
+artifacts\release\SHA256SUMS
 artifacts\release\LokiClientSetup-<version>-win-x64.exe
 artifacts\release\LokiClientRelease-<version>-win-x64.zip
 artifacts\release\russia-smart.zip
@@ -195,7 +241,9 @@ artifacts\release\whitelist.zip
 artifacts\release\blacklist.zip
 ```
 
-The script prints SHA256 values for:
+The schema-v2 manifest binds the product role, runtime, Watcher API
+compatibility, byte size and SHA256 of every downloadable artifact. The script
+also prints SHA256 values for:
 
 - installer;
 - manifest;
@@ -203,7 +251,7 @@ The script prints SHA256 values for:
 
 ## GitHub Release
 
-Create a GitHub Release in `psewdon1m-loki/pc-client`.
+Create a GitHub Release in `psewdon1m-loki/client`.
 
 Use:
 
@@ -223,12 +271,25 @@ but automatic updates still need the individual assets referenced by
 `manifest.json`:
 
 - `manifest.json`
+- `manifest.json.sig`
+- `SHA256SUMS`
 - `LokiClientSetup-<version>-win-x64.exe`
 - `russia-smart.zip`
 - `global.zip`
 - `whitelist.zip`
 - `blacklist.zip`
 - `LokiClientRelease-<version>-win-x64.zip`
+
+For the one-time migration release, use this rollout order:
+
+1. Deploy the updated Watcher and set `github.repository` to
+   `psewdon1m-loki/client`.
+2. Put the RSA public key matching the release secret into
+   `updates.manifest_public_key_pem`.
+3. Verify Watcher enrollment and `client/connections/initialize` against the
+   production PasarGuard configuration.
+4. Publish the signed client `v0.1.68` release.
+5. Test one legacy device end-to-end before broad rollout.
 
 ## Release Notes Template
 
@@ -251,9 +312,9 @@ Assets:
 After publishing, open these URLs in a browser or with PowerShell:
 
 ```text
-https://github.com/psewdon1m-loki/pc-client/releases/download/v<version>/manifest.json
-https://github.com/psewdon1m-loki/pc-client/releases/download/v<version>/LokiClientSetup-<version>-win-x64.exe
-https://github.com/psewdon1m-loki/pc-client/releases/download/v<version>/russia-smart.zip
+https://github.com/psewdon1m-loki/client/releases/download/v<version>/manifest.json
+https://github.com/psewdon1m-loki/client/releases/download/v<version>/LokiClientSetup-<version>-win-x64.exe
+https://github.com/psewdon1m-loki/client/releases/download/v<version>/russia-smart.zip
 ```
 
 Verify local hashes:
@@ -288,10 +349,12 @@ Watcher is the primary source of update truth in production. After the GitHub
 Release is published, verify:
 
 ```text
-https://loki-p-watcher.shmoza.net/manifest.json
+https://cake.shmoza.net/manifest.json
 ```
 
-The manifest served by Watcher should target the same version and assets.
+When a manifest public key is configured in Watcher, also verify
+`/manifest.json.sig`. In this mode Watcher verifies and serves the exact signed
+GitHub bytes; it does not rewrite the signed JSON.
 
 On the Watcher dashboard, check:
 
@@ -327,14 +390,21 @@ Local traffic-path lab:
 6. Use system profiles to verify whether normal Windows system proxy consumers
    are actually reaching Xray.
 
-Upgrade test:
+Special 0.1.68 migration test:
 
 1. Install previous release.
-2. Import a connection.
-3. Confirm `%LOCALAPPDATA%\LokiClient` contains data.
-4. Install the new release.
-5. Confirm connection data, telemetry identity, routing settings and client id
-   remain unchanged.
+2. Import connections and change settings; record the Watcher client id.
+3. Update through the normal client updater.
+4. Confirm the client opens the welcome guide and old connections/settings are
+   absent.
+5. Complete the guide and press `Инициализация`.
+6. Confirm Watcher sees a new client id and creates a new managed connection
+   with a new subscription URL.
+7. Restart and update once more; confirm the reset does not run again and the
+   new state is preserved.
+
+For releases after this one, use the ordinary upgrade test: connection data,
+telemetry identity, routing settings and client id must remain unchanged.
 
 ## Updating Only Rule Sets
 
@@ -378,10 +448,17 @@ Keep the old watcher endpoint online long enough for active clients to migrate.
 If a release is broken:
 
 1. Do not delete the release immediately; clients may be downloading assets.
-2. Publish or serve a newer manifest that points to the previous stable
+2. The detached update supervisor keeps bounded snapshots of the currently
+   installed binaries and pre-update client state outside
+   `%LOCALAPPDATA%\LokiClient`.
+3. If the candidate does not start and write the version-bound health marker
+   within 90 seconds, the supervisor restores both snapshots and launches the
+   previous version. A successful candidate removes the sensitive state
+   snapshot on a best-effort basis.
+4. Publish or serve a newer signed manifest that points to a corrected stable
    installer/rule sets.
-3. Keep Watcher online so clients can receive the correction.
-4. If the problem is only in rule sets, publish corrected rule-set zip files
+5. Keep Watcher online so clients can receive the correction.
+6. If the problem is only in rule sets, publish corrected rule-set zip files
    and update manifest hashes.
 
 ## Common Issues
@@ -422,11 +499,17 @@ Before announcing a production release:
 
 - Version bumped in `.csproj` and `.iss`.
 - `src\Client.App.Win\loki.env` contains production endpoints.
+- `scripts\verify-repository.ps1` reports no tracked secret or old repository
+  name.
 - `dotnet test` passed.
 - `publish.ps1` passed.
 - `package-inno.ps1` passed.
 - `prepare-release.ps1` passed.
+- `verify-release-artifacts.ps1` passed for the final publish and release trees.
 - All files from `artifacts\release` uploaded to GitHub Release.
+- Client executable and installer have valid production Authenticode
+  signatures.
+- `manifest.json.sig` validates against the public key distributed by Watcher.
 - GitHub Release tag is `v<version>`.
 - Published manifest URLs return HTTP 200.
 - Watcher `/manifest.json` returns the expected version.

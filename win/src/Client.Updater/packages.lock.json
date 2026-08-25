@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net8.0": {
+      "client.core": {
+        "type": "Project"
+      },
+      "client.routing": {
+        "type": "Project",
+        "dependencies": {
+          "Client.Core": "[1.0.0, )"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,727 @@
+<Window x:Class="Client.App.Win.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Cake Proxy VPN"
+        Width="500"
+        Height="820"
+        ResizeMode="NoResize"
+        WindowStyle="None"
+        WindowStartupLocation="CenterScreen"
+        Icon="Assets/Icons/app.ico"
+        AllowsTransparency="False"
+        Background="#000000"
+        ShowInTaskbar="True"
+        Opacity="1"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        ContextMenu="{x:Null}"
+        SourceInitialized="Window_SourceInitialized"
+        Loaded="Window_Loaded"
+        Closing="Window_Closing"
+        MouseLeftButtonDown="Window_MouseLeftButtonDown">
+    <Window.Resources>
+        <FontFamily x:Key="InterfaceFont">CD Ovuer, ./Assets/Fonts/#CD Ovuer, pack://application:,,,/Assets/Fonts/#CD Ovuer</FontFamily>
+        <FontFamily x:Key="SystemInfoFont">Space Grotesk, ./Assets/Fonts/#Space Grotesk, pack://application:,,,/Assets/Fonts/#Space Grotesk</FontFamily>
+
+        <SolidColorBrush x:Key="ShellBrush" Color="#00000000" />
+        <SolidColorBrush x:Key="BlackBrush" Color="#000000" />
+        <SolidColorBrush x:Key="WhiteBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="MutedBrush" Color="#8A8A8A" />
+        <SolidColorBrush x:Key="GreenBrush" Color="#FFFFFF" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#40C977" />
+        <SolidColorBrush x:Key="RedBrush" Color="#F83D3D" />
+        <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+
+        <Style TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource InterfaceFont}" />
+            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+        </Style>
+
+        <Style x:Key="ScreenCard" TargetType="Border">
+            <Setter Property="Width" Value="500" />
+            <Setter Property="Height" Value="795" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Background" Value="{StaticResource ShellBrush}" />
+            <Setter Property="CornerRadius" Value="0" />
+            <Setter Property="ClipToBounds" Value="True" />
+        </Style>
+
+        <Style x:Key="UnderlineButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="FontFamily" Value="{StaticResource InterfaceFont}" />
+            <Setter Property="FontSize" Value="27" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ContextMenu" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="UnderlineRoot" Background="{TemplateBinding Background}">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="2" />
+                            </Grid.RowDefinitions>
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="Center" />
+                            <Border x:Name="Underline"
+                                    Grid.Row="1"
+                                    Height="2"
+                                    Background="{TemplateBinding Foreground}"
+                                    RenderTransformOrigin="0,0.5">
+                                <Border.RenderTransform>
+                                    <ScaleTransform ScaleX="0" />
+                                </Border.RenderTransform>
+                            </Border>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Underline"
+                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                             To="1" Duration="0:0:0.2">
+                                                <DoubleAnimation.EasingFunction>
+                                                    <CubicEase EasingMode="EaseOut" />
+                                                </DoubleAnimation.EasingFunction>
+                                            </DoubleAnimation>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="Underline"
+                                                             Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                                                             To="0" Duration="0:0:0.14" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="UnderlineRoot" Property="Opacity" Value="0.72" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+                                <Setter Property="Cursor" Value="Arrow" />
+                                <Setter TargetName="UnderlineRoot" Property="Opacity" Value="0.55" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ScaleButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="FontFamily" Value="{StaticResource InterfaceFont}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ContextMenu" Value="{x:Null}" />
+            <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+            <Setter Property="RenderTransform">
+                <Setter.Value>
+                    <ScaleTransform ScaleX="1" ScaleY="1" />
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="AnimatedScaleButton" TargetType="Button" BasedOn="{StaticResource ScaleButton}">
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Trigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1.06" Duration="0:0:0.14" />
+                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1.06" Duration="0:0:0.14" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.EnterActions>
+                    <Trigger.ExitActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="0:0:0.14" />
+                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="0:0:0.14" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.ExitActions>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="OutlinedScaleButton" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="FontFamily" Value="{StaticResource InterfaceFont}" />
+            <Setter Property="FontSize" Value="27" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="ContextMenu" Value="{x:Null}" />
+            <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+            <Setter Property="RenderTransform">
+                <Setter.Value>
+                    <ScaleTransform ScaleX="1" ScaleY="1" />
+                </Setter.Value>
+            </Setter>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Outline"
+                                Background="Transparent"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Outline" Property="Opacity" Value="0.72" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Trigger.EnterActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1.04" Duration="0:0:0.14" />
+                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1.04" Duration="0:0:0.14" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.EnterActions>
+                    <Trigger.ExitActions>
+                        <BeginStoryboard>
+                            <Storyboard>
+                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="0:0:0.14" />
+                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="0:0:0.14" />
+                            </Storyboard>
+                        </BeginStoryboard>
+                    </Trigger.ExitActions>
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="RoutingField" TargetType="TextBox">
+            <Setter Property="Height" Value="44" />
+            <Setter Property="Background" Value="#080808" />
+            <Setter Property="Foreground" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CaretBrush" Value="{StaticResource WhiteBrush}" />
+            <Setter Property="FontFamily" Value="{StaticResource InterfaceFont}" />
+            <Setter Property="FontSize" Value="27" />
+            <Setter Property="Padding" Value="8,4" />
+            <Setter Property="ContextMenu" Value="{x:Null}" />
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="WindowFrame" Width="500" Height="820" Background="{StaticResource BlackBrush}" ClipToBounds="True" RenderTransformOrigin="0.5,0.5">
+        <Grid.RenderTransform>
+            <TransformGroup>
+                <ScaleTransform x:Name="WindowScale" ScaleX="1" ScaleY="1" />
+                <TranslateTransform x:Name="WindowTranslate" X="0" Y="0" />
+            </TransformGroup>
+        </Grid.RenderTransform>
+        <Grid.Clip>
+            <RectangleGeometry Rect="0,0,500,820" RadiusX="10" RadiusY="10" />
+        </Grid.Clip>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="25" />
+            <RowDefinition Height="795" />
+        </Grid.RowDefinitions>
+
+        <Image x:Name="WindowBackgroundImage"
+               Grid.RowSpan="2"
+               Source="Assets/Backgrounds/client-background.png"
+               Stretch="UniformToFill"
+               HorizontalAlignment="Stretch"
+               VerticalAlignment="Stretch"
+               IsHitTestVisible="False" />
+
+        <Grid x:Name="TopBar" Grid.Row="0" Background="{StaticResource ShellBrush}" MouseLeftButtonDown="Window_MouseLeftButtonDown">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0">
+                <Button Width="24" Height="20" Margin="0,0,10,0" Style="{StaticResource ScaleButton}" Click="Minimize_Click">
+                    <TextBlock x:Name="TopMinimizeText" Text="−" FontFamily="Segoe UI Symbol" FontSize="15" />
+                </Button>
+                <Button Width="24" Height="20" Style="{StaticResource ScaleButton}" Click="Close_Click">
+                    <TextBlock x:Name="TopCloseText" Text="×" FontFamily="Segoe UI Symbol" FontSize="16" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <Grid x:Name="Root" Grid.Row="1" Width="500" Height="795" Background="{StaticResource ShellBrush}" ClipToBounds="True">
+            <Grid x:Name="EntryScreen" Background="{StaticResource ShellBrush}" Visibility="Collapsed">
+                <Border Style="{StaticResource ScreenCard}">
+                    <Canvas Width="500" Height="795">
+                        <TextBlock x:Name="EntryTitleText" Canvas.Left="0" Canvas.Top="-7" Width="500"
+                                   Text="CAKE PROXY" TextAlignment="Center" FontFamily="{StaticResource InterfaceFont}"
+                                   FontWeight="Normal" FontSize="117.7">
+                            <TextBlock.Clip>
+                                <RectangleGeometry Rect="0,0,465,200" />
+                            </TextBlock.Clip>
+                        </TextBlock>
+                        <Button Canvas.Left="110" Canvas.Top="376" Width="280" Height="58"
+                                Style="{StaticResource OutlinedScaleButton}" Click="EntrySkip_Click">
+                            <TextBlock Text="Инициализация" FontSize="27" />
+                        </Button>
+                    </Canvas>
+                </Border>
+            </Grid>
+
+            <Grid x:Name="GuideScreen" Background="{StaticResource ShellBrush}" Visibility="Collapsed">
+                <Border Style="{StaticResource ScreenCard}">
+                    <Canvas Width="500" Height="795">
+                        <TextBlock Canvas.Left="15" Canvas.Top="-23" Width="470" Text="всё просто" TextAlignment="Center" FontSize="130.2"
+                                   RenderTransformOrigin="0.5,0.5">
+                            <TextBlock.RenderTransform>
+                                <ScaleTransform ScaleX="0.9931" />
+                            </TextBlock.RenderTransform>
+                        </TextBlock>
+                        <TextBlock Canvas.Left="40" Canvas.Top="180" Width="420" Text="ТЫК! — включить прокси&#x0a;подключено — прокси работает&#x0a;&#x0a;подключения — выбрать сервер&#x0a;параметры — настроить маршруты"
+                                   FontSize="27" LineHeight="42" TextWrapping="Wrap" />
+                        <Button Canvas.Left="160" Canvas.Top="670" Width="180" Height="58"
+                                Style="{StaticResource OutlinedScaleButton}" Click="LetMeIn_Click">
+                            <TextBlock Text="Далее" FontSize="27" />
+                        </Button>
+                    </Canvas>
+                </Border>
+            </Grid>
+
+            <Grid x:Name="MainScreen" Background="{StaticResource ShellBrush}" Visibility="Collapsed">
+                <Border Style="{StaticResource ScreenCard}">
+                    <Canvas Width="500" Height="795">
+                        <TextBlock x:Name="MainTitleText" Canvas.Left="0" Canvas.Top="-7" Width="500"
+                                   Text="CAKE PROXY" TextAlignment="Center" FontFamily="{StaticResource InterfaceFont}"
+                                   FontWeight="Normal" FontSize="117.7">
+                            <TextBlock.Clip>
+                                <RectangleGeometry Rect="0,0,465,200" />
+                            </TextBlock.Clip>
+                        </TextBlock>
+                        <TextBlock x:Name="ClockText" Visibility="Collapsed" Text="" />
+
+                        <Grid x:Name="MainProgressRing" Canvas.Left="110" Canvas.Top="265" Width="280" Height="280" Visibility="Collapsed" IsHitTestVisible="False">
+                            <Canvas x:Name="MainProgressSegments" Width="280" Height="280" />
+                        </Grid>
+
+                        <Button x:Name="MainConnectButton"
+                                Canvas.Left="120" Canvas.Top="320" Width="260" Height="170"
+                                Style="{StaticResource ScaleButton}"
+                                Click="ConnectButton_Click"
+                                MouseEnter="MainConnectButton_MouseEnter"
+                                MouseLeave="MainConnectButton_MouseLeave"
+                                PreviewMouseLeftButtonDown="MainConnectButton_PreviewMouseLeftButtonDown"
+                                PreviewMouseLeftButtonUp="MainConnectButton_PreviewMouseLeftButtonUp">
+                            <Grid Width="260" Height="170">
+                                <TextBlock x:Name="MainStateText" Text="ТЫК!" FontSize="58" TextAlignment="Center" VerticalAlignment="Center" />
+                                <TextBlock x:Name="MainLine1Text" Text="" FontSize="27" TextAlignment="Center" Visibility="Collapsed" />
+                                <TextBlock x:Name="MainLine2Text" Text="" FontSize="27" TextAlignment="Center"
+                                           VerticalAlignment="Center" Margin="0,92,0,0" Visibility="Collapsed" />
+                            </Grid>
+                        </Button>
+
+                        <StackPanel Canvas.Left="35" Canvas.Top="671">
+                            <Button Style="{StaticResource UnderlineButton}" Click="Settings_Click">
+                                <TextBlock Text="параметры" FontSize="34" />
+                            </Button>
+                            <Button Style="{StaticResource UnderlineButton}" Click="Connections_Click" Margin="0,15,0,0">
+                                <TextBlock Text="подключения" FontSize="34" />
+                            </Button>
+                        </StackPanel>
+                    </Canvas>
+                </Border>
+            </Grid>
+
+            <Grid x:Name="ConnectionsScreen" Background="{StaticResource ShellBrush}" Visibility="Collapsed">
+                <Border Style="{StaticResource ScreenCard}">
+                    <Canvas Width="500" Height="795">
+                        <TextBlock Canvas.Left="15" Canvas.Top="-27" Width="470" Text="подключения" TextAlignment="Center" FontSize="94.1" />
+                        <Button Canvas.Left="33" Canvas.Top="100" Style="{StaticResource UnderlineButton}" Click="MainMenu_Click">
+                            <TextBlock Text="← в главное меню" FontSize="27" />
+                        </Button>
+
+                        <TextBlock x:Name="AutoRotationWarningText" Canvas.Left="30" Canvas.Top="145" Width="440" Height="70"
+                                   Text="Автоматическая ротация может произвольно менять ваш выходной IP. При необходимости ее можно выключить в настройках"
+                                   FontFamily="{StaticResource InterfaceFont}" FontSize="15" TextWrapping="Wrap"
+                                   Foreground="#FFFFFF" Visibility="Collapsed" />
+
+                        <ListBox x:Name="ProfilesList" Canvas.Left="30" Canvas.Top="220" Width="440" Height="425"
+                                 Background="Transparent" BorderThickness="0" Foreground="#FFFFFF"
+                                 FontFamily="{StaticResource InterfaceFont}" FontSize="27"
+                                 ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 SelectionChanged="ProfilesList_SelectionChanged"
+                                 PreviewMouseLeftButtonDown="ProfilesList_PreviewMouseLeftButtonDown"
+                                 PreviewMouseRightButtonDown="ProfilesList_PreviewMouseRightButtonDown"
+                                 ContextMenu="{x:Null}">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Background" Value="Transparent" />
+                                    <Setter Property="BorderThickness" Value="0" />
+                                    <Setter Property="Height" Value="46" />
+                                    <Setter Property="Padding" Value="0" />
+                                    <Setter Property="Foreground" Value="#FFFFFF" />
+                                    <Setter Property="ContextMenu" Value="{x:Null}" />
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="ListBoxItem">
+                                                <Border Background="{TemplateBinding Background}" Opacity="{TemplateBinding Opacity}">
+                                                    <ContentPresenter VerticalAlignment="Center" />
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                    <Style.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter Property="Opacity" Value="0.72" />
+                                        </Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Width="432" Height="46">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="22" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="30" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid Grid.Column="0"
+                                              Visibility="{Binding IsGrouped, Converter={StaticResource BoolToVisibilityConverter}}">
+                                            <Border Width="2" Background="#FFFFFF" HorizontalAlignment="Left" Margin="5,0,0,0" />
+                                            <Border Width="15" Height="2" Background="#FFFFFF"
+                                                    HorizontalAlignment="Left" VerticalAlignment="Top" Margin="5,0,0,0"
+                                                    Visibility="{Binding IsGroupFirst, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                            <Border Width="15" Height="2" Background="#FFFFFF"
+                                                    HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="5,0,0,0"
+                                                    Visibility="{Binding IsGroupLast, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                        </Grid>
+                                        <TextBlock Grid.Column="1" Text="{Binding Label}" HorizontalAlignment="Stretch"
+                                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="#FFFFFF" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                            <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                                            <Setter Property="TextDecorations" Value="Underline" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <Button Grid.Column="2" Width="24" Height="28" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                Style="{StaticResource ScaleButton}" FontSize="27"
+                                                Content="×" CommandParameter="{Binding}"
+                                                Click="DeleteActiveProfile_Click"
+                                                Visibility="{Binding IsActive, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+
+                        <Button Canvas.Right="36" Canvas.Top="733" Style="{StaticResource UnderlineButton}" Click="AddConnection_Click">
+                            <TextBlock Text="добавить подключение →" FontSize="27" />
+                        </Button>
+                    </Canvas>
+                </Border>
+            </Grid>
+
+            <Grid x:Name="AddConnectionScreen" Background="{StaticResource ShellBrush}" Visibility="Collapsed">
+                <Border Style="{StaticResource ScreenCard}">
+                    <Canvas Width="500" Height="795">
+                        <TextBlock Canvas.Left="15" Canvas.Top="-17" Width="470" Text="новое подключение" TextAlignment="Center" FontSize="70" />
+                        <TextBlock Canvas.Left="36" Canvas.Top="108" Text="Сперва скопируйте" FontSize="27" />
+                        <StackPanel Canvas.Left="36" Canvas.Top="171">
+                            <Button Height="46" Style="{StaticResource UnderlineButton}" Click="ImportDirectVless_Click">
+                                <TextBlock Text="1. Прямые VLESS-ссылки" FontSize="27" />
+                            </Button>
+                            <Button Height="46" Style="{StaticResource UnderlineButton}" Click="ImportPasarGuard_Click">
+                                <TextBlock Text="2. Ссылка PasarGuard" FontSize="27" />
+                            </Button>
+                            <Button Height="46" Style="{StaticResource UnderlineButton}" Click="ImportManagedSubscription_Click">
+                                <TextBlock Text="3. Кастомная ссылка Cake" FontSize="27" />
+                            </Button>
+                        </StackPanel>
+                        <TextBlock x:Name="AddConnectionMessageText" Canvas.Left="36" Canvas.Top="330" Width="425"
+                                   FontSize="23" TextWrapping="Wrap" />
+                        <Button Canvas.Left="34" Canvas.Top="730" Style="{StaticResource UnderlineButton}" Click="Connections_Click">
+                            <TextBlock Text="← к подключениям" FontSize="27" />
+                        </Button>
+                    </Canvas>
+                </Border>
+            </Grid>
+
+            <Grid x:Name="SettingsScreen" Background="{StaticResource ShellBrush}" Visibility="Collapsed">
+                <Border Style="{StaticResource ScreenCard}">
+                    <Canvas Width="500" Height="795">
+                        <TextBlock Canvas.Left="14.5" Canvas.Top="-31" Width="470" Text="параметры" TextAlignment="Center" FontSize="105.35"
+                                   RenderTransformOrigin="0.5,0.5">
+                            <TextBlock.RenderTransform>
+                                <ScaleTransform ScaleX="0.9977" />
+                            </TextBlock.RenderTransform>
+                        </TextBlock>
+                        <Button Canvas.Left="33" Canvas.Top="100" Style="{StaticResource UnderlineButton}" Click="MainMenu_Click">
+                            <TextBlock Text="← в главное меню" FontSize="27" />
+                        </Button>
+                        <StackPanel Canvas.Left="40" Canvas.Top="165">
+                            <Button Style="{StaticResource UnderlineButton}" Click="RoutingSettings_Click">
+                                <TextBlock Text="1. Маршрутизация" FontSize="25" />
+                            </Button>
+                            <Button Style="{StaticResource UnderlineButton}" Click="AutoRotationToggle_Click" Margin="0,9,0,0">
+                                <TextBlock x:Name="AutoRotationToggleText" Text="2. Авторотация подключений" FontSize="25" />
+                            </Button>
+                            <Button Style="{StaticResource UnderlineButton}" Click="ConnectionJournal_Click" Margin="0,9,0,0">
+                                <TextBlock Text="3. Журнал подключений" FontSize="25" />
+                            </Button>
+                            <Button Style="{StaticResource UnderlineButton}" Click="LogsToggle_Click" Margin="0,9,0,0">
+                                <TextBlock x:Name="LogsToggleText" Text="4. Сбор данных" FontSize="25" />
+                            </Button>
+                            <Button Style="{StaticResource UnderlineButton}" Click="AdvancedAnalyticsToggle_Click" Margin="0,9,0,0">
+                                <TextBlock x:Name="AdvancedAnalyticsToggleText" Text="5. Расширенная аналитика выключена" FontSize="25" />
+                            </Button>
+                            <Button Style="{StaticResource UnderlineButton}" Click="AutoUpdateToggle_Click" Margin="0,9,0,0">
+                                <TextBlock x:Name="AutoUpdateToggleText" Text="6. Автообновления" FontSize="25" />
+                            </Button>
+                            <Button Style="{StaticResource UnderlineButton}" Click="ConnectionUpdatesToggle_Click" Margin="0,9,0,0">
+                                <TextBlock x:Name="ConnectionUpdatesToggleText" Text="7. Обновление подключений" FontSize="25" />
+                            </Button>
+                            <Button Style="{StaticResource UnderlineButton}" Click="CheckConnections_Click" Margin="0,9,0,0">
+                                <TextBlock Text="8. Проверить подключения" FontSize="25" />
+                            </Button>
+                            <Grid Margin="0,9,0,0" HorizontalAlignment="Left">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" Style="{StaticResource UnderlineButton}" Click="RequestUpdate_Click">
+                                    <TextBlock Text="9. Проверить обновления" FontSize="25" />
+                                </Button>
+                                <Grid x:Name="UpdateProgressRing" Grid.Column="1" Width="32" Height="32" Margin="12,0,0,0"
+                                      VerticalAlignment="Center" Visibility="Collapsed" IsHitTestVisible="False">
+                                    <Canvas Width="32" Height="32" RenderTransformOrigin="0.5,0.5">
+                                        <Canvas.RenderTransform>
+                                            <RotateTransform x:Name="UpdateProgressRotate" />
+                                        </Canvas.RenderTransform>
+                                        <Rectangle Width="3" Height="7" Fill="#FFFFFF" Canvas.Left="14.5" Canvas.Top="0" RadiusX="1" RadiusY="1" />
+                                        <Rectangle Width="3" Height="7" Fill="#FFFFFF" Canvas.Left="24" Canvas.Top="4" RadiusX="1" RadiusY="1" RenderTransformOrigin="0.5,0.5">
+                                            <Rectangle.RenderTransform><RotateTransform Angle="45" /></Rectangle.RenderTransform>
+                                        </Rectangle>
+                                        <Rectangle Width="3" Height="7" Fill="#FFFFFF" Canvas.Left="27" Canvas.Top="12.5" RadiusX="1" RadiusY="1" RenderTransformOrigin="0.5,0.5">
+                                            <Rectangle.RenderTransform><RotateTransform Angle="90" /></Rectangle.RenderTransform>
+                                        </Rectangle>
+                                        <Rectangle Width="3" Height="7" Fill="#FFFFFF" Canvas.Left="24" Canvas.Top="21" RadiusX="1" RadiusY="1" RenderTransformOrigin="0.5,0.5">
+                                            <Rectangle.RenderTransform><RotateTransform Angle="135" /></Rectangle.RenderTransform>
+                                        </Rectangle>
+                                        <Rectangle Width="3" Height="7" Fill="#FFFFFF" Canvas.Left="14.5" Canvas.Top="25" RadiusX="1" RadiusY="1" />
+                                        <Rectangle Width="3" Height="7" Fill="#FFFFFF" Canvas.Left="5" Canvas.Top="21" RadiusX="1" RadiusY="1" RenderTransformOrigin="0.5,0.5">
+                                            <Rectangle.RenderTransform><RotateTransform Angle="45" /></Rectangle.RenderTransform>
+                                        </Rectangle>
+                                        <Rectangle Width="3" Height="7" Fill="#FFFFFF" Canvas.Left="2" Canvas.Top="12.5" RadiusX="1" RadiusY="1" RenderTransformOrigin="0.5,0.5">
+                                            <Rectangle.RenderTransform><RotateTransform Angle="90" /></Rectangle.RenderTransform>
+                                        </Rectangle>
+                                        <Rectangle Width="3" Height="7" Fill="#FFFFFF" Canvas.Left="5" Canvas.Top="4" RadiusX="1" RadiusY="1" RenderTransformOrigin="0.5,0.5">
+                                            <Rectangle.RenderTransform><RotateTransform Angle="135" /></Rectangle.RenderTransform>
+                                        </Rectangle>
+                                    </Canvas>
+                                </Grid>
+                            </Grid>
+                            <Button Style="{StaticResource UnderlineButton}" Click="ShowFirstLaunchGuide_Click" Margin="0,9,0,0">
+                                <TextBlock Text="10. Показать подсказку" FontSize="25" />
+                            </Button>
+                            <Button Style="{StaticResource UnderlineButton}" Click="DeleteApp_Click" Margin="0,9,0,0" Foreground="{StaticResource RedBrush}">
+                                <TextBlock Text="11. Удалить приложение" FontSize="25" />
+                            </Button>
+                        </StackPanel>
+                        <TextBlock x:Name="SettingsMessageText" Canvas.Left="40" Canvas.Top="610" Width="420" Height="100"
+                                   TextWrapping="Wrap" FontSize="23" Foreground="{StaticResource WhiteBrush}" />
+                        <TextBlock x:Name="ClientIdText" Canvas.Left="35" Canvas.Top="747" Width="210"
+                                   FontFamily="{StaticResource SystemInfoFont}" FontSize="13.5" Foreground="{StaticResource WhiteBrush}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="ClientVersionText" Canvas.Left="255" Canvas.Top="747" Width="210"
+                                   FontFamily="{StaticResource SystemInfoFont}" FontSize="13.5" Foreground="{StaticResource WhiteBrush}" TextAlignment="Right" TextTrimming="CharacterEllipsis" />
+                    </Canvas>
+                </Border>
+            </Grid>
+
+            <Grid x:Name="ConnectionJournalScreen" Background="{StaticResource ShellBrush}" Visibility="Collapsed">
+                <Border Style="{StaticResource ScreenCard}">
+                    <Canvas Width="500" Height="795">
+                        <TextBlock Canvas.Left="15" Canvas.Top="-3" Width="470" Text="журнал подключений"
+                                   TextAlignment="Center" FontSize="58" />
+                        <Button Canvas.Left="33" Canvas.Top="100" Style="{StaticResource UnderlineButton}" Click="Settings_Click">
+                            <TextBlock Text="← к параметрам" FontSize="27" />
+                        </Button>
+                        <TextBox x:Name="ConnectionJournalTextBox"
+                                 Canvas.Left="30" Canvas.Top="160" Width="440" Height="565"
+                                 IsReadOnly="True" AcceptsReturn="True" AcceptsTab="False"
+                                 TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto"
+                                 HorizontalScrollBarVisibility="Auto"
+                                 Background="#B0000000" Foreground="#FFFFFF"
+                                 BorderBrush="#FFFFFF" BorderThickness="1"
+                                 FontFamily="{StaticResource SystemInfoFont}" FontSize="13.5"
+                                 Padding="10" CaretBrush="#FFFFFF" />
+                    </Canvas>
+                </Border>
+            </Grid>
+
+            <Grid x:Name="RoutingSettingsScreen" Background="{StaticResource ShellBrush}" Visibility="Collapsed">
+                <Border Style="{StaticResource ScreenCard}">
+                    <Canvas Width="500" Height="795">
+                        <TextBlock Canvas.Left="15" Canvas.Top="-23" Width="470" Text="маршрутизация" TextAlignment="Center" FontSize="84.4" />
+                        <Button Canvas.Left="33" Canvas.Top="100" Style="{StaticResource UnderlineButton}" Click="Settings_Click">
+                            <TextBlock Text="← к параметрам" FontSize="27" />
+                        </Button>
+                        <StackPanel Canvas.Left="40" Canvas.Top="190">
+                            <Button x:Name="RussiaModeButton" Height="46" Style="{StaticResource UnderlineButton}" Click="RussiaMode_Click">
+                                <TextBlock Text="1. Умная Россия" FontSize="27"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+                            </Button>
+                            <Button x:Name="GlobalModeButton" Height="46" Style="{StaticResource UnderlineButton}" Click="GlobalMode_Click">
+                                <TextBlock Text="2. Весь мир через прокси" FontSize="27"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+                            </Button>
+                            <Button x:Name="WhitelistModeButton" Height="46" Style="{StaticResource UnderlineButton}" Click="WhitelistMode_Click">
+                                <TextBlock Text="3. Только список" FontSize="27"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+                            </Button>
+                            <Button x:Name="BlacklistModeButton" Height="46" Style="{StaticResource UnderlineButton}" Click="BlacklistMode_Click">
+                                <TextBlock Text="4. Всё кроме списка" FontSize="27"
+                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Button}}}" />
+                            </Button>
+                        </StackPanel>
+                    </Canvas>
+                </Border>
+            </Grid>
+
+            <Grid x:Name="RuleSettingsScreen" Background="{StaticResource ShellBrush}" Visibility="Collapsed">
+                <Border Style="{StaticResource ScreenCard}">
+                    <Canvas Width="500" Height="795">
+                        <TextBlock Canvas.Left="15" Canvas.Top="-57" Width="470" Text="правила" TextAlignment="Center" FontSize="169.5" />
+                        <Button Canvas.Left="28" Canvas.Top="160" Style="{StaticResource UnderlineButton}" Click="RoutingSettings_Click">
+                            <TextBlock Text="← к маршрутизации" FontSize="27" />
+                        </Button>
+                        <TextBlock Canvas.Left="40" Canvas.Top="235" Text="профиль: россия" FontSize="27" />
+                        <TextBlock Canvas.Left="40" Canvas.Top="275" Text="приоритет: 5" FontSize="27" />
+                        <TextBlock Canvas.Left="40" Canvas.Top="340" Text="список правил" FontSize="27" TextDecorations="Underline" />
+                        <StackPanel Canvas.Left="48" Canvas.Top="400">
+                            <Button Style="{StaticResource UnderlineButton}" Click="RuleDetails_Click">
+                                <TextBlock Text="✓ ozon напрямую" FontSize="27" />
+                            </Button>
+                            <Button Style="{StaticResource UnderlineButton}" Click="RuleDetails_Click" Margin="0,18,0,0">
+                                <TextBlock Text="✓ торренты заблокированы" FontSize="27" />
+                            </Button>
+                            <Button Style="{StaticResource UnderlineButton}" Click="RuleDetails_Click" Margin="0,18,0,0">
+                                <TextBlock Text="✓ приватные сети напрямую" FontSize="27" />
+                            </Button>
+                        </StackPanel>
+                    </Canvas>
+                </Border>
+            </Grid>
+
+            <Grid x:Name="RuleDetailsScreen" Background="{StaticResource ShellBrush}" Visibility="Collapsed">
+                <Border Style="{StaticResource ScreenCard}">
+                    <Canvas Width="500" Height="795">
+                        <TextBlock Canvas.Left="15" Canvas.Top="-24" Width="470" Text="детали правила" TextAlignment="Center" FontSize="87"
+                                   RenderTransformOrigin="0.5,0.5">
+                            <TextBlock.RenderTransform>
+                                <ScaleTransform ScaleX="1.0094" />
+                            </TextBlock.RenderTransform>
+                        </TextBlock>
+                        <Button Canvas.Left="28" Canvas.Top="92" Style="{StaticResource UnderlineButton}" Click="RuleSettings_Click">
+                            <TextBlock Text="← к правилам" FontSize="27" />
+                        </Button>
+
+                        <TextBlock Canvas.Left="30" Canvas.Top="150" Text="название" FontSize="27" />
+                        <TextBox Canvas.Left="165" Canvas.Top="144" Width="305" Text="ozon напрямую" Style="{StaticResource RoutingField}" />
+                        <TextBlock Canvas.Left="30" Canvas.Top="202" Text="тип" FontSize="27" />
+                        <TextBox Canvas.Left="165" Canvas.Top="190" Width="305" Text="domain" Style="{StaticResource RoutingField}" />
+                        <TextBlock Canvas.Left="30" Canvas.Top="254" Text="выход" FontSize="27" />
+                        <TextBox Canvas.Left="165" Canvas.Top="236" Width="305" Text="direct" Style="{StaticResource RoutingField}" />
+
+                        <Border Canvas.Left="30" Canvas.Top="300" Width="440" Height="150" BorderBrush="{StaticResource WhiteBrush}" BorderThickness="1" CornerRadius="3">
+                            <Grid>
+                                <TextBlock Text="домены" FontSize="27" Background="#FFFFFF" Foreground="#000000" Padding="8,3" VerticalAlignment="Top" />
+                                <TextBlock Margin="10,38,10,0" Text="domain:ozon.ru,&#x0a;domain:ozone.ru,&#x0a;domain:ozonusercontent.com"
+                                           FontSize="27" TextWrapping="Wrap" />
+                            </Grid>
+                        </Border>
+                        <Border Canvas.Left="30" Canvas.Top="475" Width="440" Height="70" BorderBrush="{StaticResource WhiteBrush}" BorderThickness="1" CornerRadius="3">
+                            <TextBlock Text="ip или ip cidr" FontSize="27" Padding="8,3" />
+                        </Border>
+                        <Border Canvas.Left="30" Canvas.Top="570" Width="440" Height="70" BorderBrush="{StaticResource WhiteBrush}" BorderThickness="1" CornerRadius="3">
+                            <TextBlock Text="имя процесса" FontSize="27" Padding="8,3" />
+                        </Border>
+                        <Button Canvas.Left="390" Canvas.Top="715" Style="{StaticResource UnderlineButton}" Click="RuleSettings_Click">
+                            <TextBlock Text="готово" FontSize="27" />
+                        </Button>
+                    </Canvas>
+                </Border>
+            </Grid>
+
+        </Grid>
+
+        <Grid x:Name="SubscriptionReminderOverlay" Grid.RowSpan="2" Visibility="Collapsed"
+              Background="#B81E1E1E" Panel.ZIndex="60">
+                <Border Width="390" BorderBrush="#FFFFFF" BorderThickness="1" CornerRadius="8" Padding="24,21"
+                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Border.Background>
+                        <ImageBrush ImageSource="Assets/Backgrounds/connections-background.png" Stretch="UniformToFill" />
+                    </Border.Background>
+                    <StackPanel>
+                        <TextBlock Text="пора обновиться" FontSize="36" Margin="0,0,0,13" />
+                        <TextBlock x:Name="SubscriptionReminderText" FontSize="27" TextWrapping="Wrap" Margin="0,0,0,22" />
+                        <Button Style="{StaticResource UnderlineButton}" FontSize="27"
+                                Click="DismissSubscriptionReminder_Click">понятно →</Button>
+                    </StackPanel>
+                </Border>
+        </Grid>
+
+        <Grid x:Name="DeleteAppConfirmOverlay" Grid.RowSpan="2" Visibility="Collapsed" Background="#B81E1E1E" Panel.ZIndex="50">
+                <Border Width="350" BorderThickness="0" CornerRadius="8" Padding="22,18"
+                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Border.Background>
+                        <ImageBrush ImageSource="Assets/Backgrounds/settings-background.png" Stretch="UniformToFill" />
+                    </Border.Background>
+                    <StackPanel>
+                        <TextBlock Text="Удалить Cake Proxy VPN?" FontSize="30" Foreground="{StaticResource RedBrush}" TextWrapping="Wrap" Margin="0,0,0,12" />
+                        <TextBlock Text="Активное подключение остановится, настройки и локальные данные будут удалены."
+                                   FontSize="27" TextWrapping="Wrap" Margin="0,0,0,18" />
+                        <Button Style="{StaticResource UnderlineButton}" FontSize="27" Foreground="{StaticResource RedBrush}" Click="ConfirmDeleteApp_Click">1. Удалить</Button>
+                        <Button Style="{StaticResource UnderlineButton}" FontSize="27" Click="CancelDeleteApp_Click" Margin="0,10,0,0">2. Отменить</Button>
+                    </StackPanel>
+                </Border>
+        </Grid>
+
+        <Popup x:Name="ConnectionContextPopup" Placement="MousePoint" StaysOpen="False" AllowsTransparency="True">
+                <Border Width="310" BorderBrush="#FFFFFF" BorderThickness="1" CornerRadius="6" Padding="16,12">
+                    <Border.Background>
+                        <ImageBrush ImageSource="Assets/Backgrounds/connections-background.png" Stretch="UniformToFill" />
+                    </Border.Background>
+                    <StackPanel>
+                        <Button Style="{StaticResource UnderlineButton}" FontSize="27" Click="SetActiveProfile_Click">1. сделать активным</Button>
+                        <Button Style="{StaticResource UnderlineButton}" FontSize="27" Click="ClearActiveProfile_Click" Margin="0,8,0,0">2. снять активность</Button>
+                        <Button Style="{StaticResource UnderlineButton}" FontSize="27" Click="DeleteProfile_Click" Margin="0,8,0,0">3. удалить</Button>
+                    </StackPanel>
+                </Border>
+        </Popup>
+    </Grid>
+</Window>

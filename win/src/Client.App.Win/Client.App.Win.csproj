@@ -1,0 +1,53 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Client.Core\Client.Core.csproj" />
+    <ProjectReference Include="..\Client.Profiles\Client.Profiles.csproj" />
+    <ProjectReference Include="..\Client.Routing\Client.Routing.csproj" />
+    <ProjectReference Include="..\Client.Transport.Xray\Client.Transport.Xray.csproj" />
+    <ProjectReference Include="..\Client.Storage\Client.Storage.csproj" />
+    <ProjectReference Include="..\Client.Updater\Client.Updater.csproj" />
+    <ProjectReference Include="..\Client.Telemetry\Client.Telemetry.csproj" />
+    <ProjectReference Include="..\Client.Platform.Windows\Client.Platform.Windows.csproj" />
+    <ProjectReference Include="..\TrafficLab.Embedded\TrafficLab.Embedded.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>false</PublishSingleFile>
+    <ApplicationIcon>Assets\Icons\app.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>ru;en</SatelliteResourceLanguages>
+    <AssemblyTitle>Cake Proxy VPN</AssemblyTitle>
+    <Product>Cake Proxy VPN</Product>
+    <Description>Cake Proxy VPN client</Description>
+    <Version>0.1.68</Version>
+    <AssemblyVersion>0.1.68.0</AssemblyVersion>
+    <FileVersion>0.1.68.0</FileVersion>
+    <InformationalVersion>0.1.68</InformationalVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\**\*" Exclude="Assets\Fonts\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="loki.env.example">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="loki.env" Condition="Exists('loki.env')">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Resource Include="Assets\Fonts\*.ttf" />
+    <Resource Include="Assets\Fonts\*.otf" />
+    <Content Include="Assets\Fonts\SpaceGrotesk-OFL.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+</Project>

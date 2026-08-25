@@ -25,7 +25,7 @@ Proxy secrets are required for connection and are stored locally. They must be r
 
 ## Mandatory Telemetry
 
-Operational telemetry is enabled by default and cannot be disabled in the client. It is required for panel registration, client verification before proxy activation, reachability checks and regional blocking diagnostics.
+Operational telemetry is enabled by default and cannot be disabled in the client. It is used for panel registration, client verification, reachability checks and regional blocking diagnostics. Watcher unavailability or a telemetry delivery failure does not block local proxy activation; unsent telemetry remains in the bounded local queue for a later retry.
 
 Mandatory telemetry may include:
 
@@ -46,7 +46,7 @@ Traffic counters are operational counters and do not include visited domains, UR
 
 Logs are enabled by default and can be changed from Settings -> Logs. This setting controls only application/Xray log lines attached to telemetry events. Disabling Logs does not disable mandatory operational telemetry, enrollment or verification.
 
-Log lines must be redacted before upload to remove proxy secrets, UUIDs, private keys, short IDs and obvious credentials. Loki Watcher clears retained log-line payloads from old events after 30 days by default. Core operational telemetry events can be retained longer for service diagnostics and regional blocking analysis.
+Log lines must be redacted before upload to remove proxy secrets, UUIDs, private keys, short IDs and obvious credentials. Loki Watcher retains log-line payloads and core operational telemetry events for 30 days by default.
 
 ## IP and Region
 
@@ -62,7 +62,7 @@ The dashboard may show:
 - routing mode and configured connection inventory;
 - total reported traffic.
 
-Raw IP and core telemetry retention should be defined by the operator's server-side retention policy. Deleting a client from Loki Watcher removes that client's server-side row, events and queued commands.
+Core telemetry events are retained for 30 days. The current client record, including its most recently derived source IP, is refreshed while the client checks in; inactive client records are removed after 30 days. Deleting a client from Loki Watcher removes that client's server-side row, events and queued commands.
 
 ## Server Requests
 

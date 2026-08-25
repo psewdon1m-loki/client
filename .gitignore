@@ -11,19 +11,25 @@ Thumbs.db
 
 # Local secrets / production overrides
 loki.env
-src/Client.App.Win/loki.env
-artifacts/**/loki.env
+win/src/Client.App.Win/loki.env
+win/artifacts/**/loki.env
 *.env.local
+
+# Local integration inputs. The developer copy may contain a test subscription
+# bearer and must never become a repository or release artifact.
+win/scripts/smoke.ps1
+win/scripts/smoke.local.ps1
 
 # Build output
 bin/
 obj/
-src/**/bin/
-src/**/obj/
-tests/**/bin/
-tests/**/obj/
-tools/**/bin/
-tools/**/obj/
+win/src/**/bin/
+win/src/**/obj/
+win/tests/**/bin/
+win/tests/**/obj/
+win/tools/**/bin/
+win/tools/**/obj/
+win/temp/
 TestResults/
 artifacts/
 publish/

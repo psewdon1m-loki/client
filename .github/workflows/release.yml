@@ -1,0 +1,193 @@
+name: client-release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  TRAFFIC_LAB_REVISION: 5144b424471143a156116271c827eeaf76e687ba
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout client tag
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Checkout pinned TrafficLab source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: psewdon1m-loki/traffic-lab
+          ref: ${{ env.TRAFFIC_LAB_REVISION }}
+          path: traffic-lab
+          persist-credentials: false
+      - name: Install pinned .NET SDK
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: 8.0.420
+          cache: true
+          cache-dependency-path: win/**/packages.lock.json
+      - name: Validate tag and source version
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_NAME -notmatch '^v(\d+\.\d+\.\d+)$') { throw "Release tag must be vX.Y.Z." }
+          $version = $Matches[1]
+          [xml]$project = Get-Content -LiteralPath win/src/Client.App.Win/Client.App.Win.csproj
+          if ($project.Project.PropertyGroup.Version -ne $version) { throw "Tag and client project version differ." }
+          $iss = Get-Content -LiteralPath win/installer/LokiClient.iss -Raw
+          if ($iss -notmatch [regex]::Escape("#define MyAppVersion `"$version`"")) { throw "Tag and installer version differ." }
+          "value=$version" >> $env:GITHUB_OUTPUT
+      - name: Repository and secret guard
+        shell: pwsh
+        run: ./win/scripts/verify-repository.ps1
+      - name: Require release signing secrets
+        shell: pwsh
+        env:
+          PFX_BASE64: ${{ secrets.CLIENT_CODESIGN_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.CLIENT_CODESIGN_PASSWORD }}
+          MANIFEST_KEY: ${{ secrets.CLIENT_MANIFEST_SIGNING_KEY_PEM }}
+          WATCHER_ENDPOINT: ${{ vars.CLIENT_WATCHER_ENDPOINT }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:PFX_BASE64) -or
+              [string]::IsNullOrWhiteSpace($env:PFX_PASSWORD) -or
+              [string]::IsNullOrWhiteSpace($env:MANIFEST_KEY) -or
+              [string]::IsNullOrWhiteSpace($env:WATCHER_ENDPOINT)) {
+            throw "Production release requires Authenticode/manifest signing secrets and CLIENT_WATCHER_ENDPOINT."
+          }
+      - name: Materialize signing keys and fail-closed runtime policy
+        id: signing
+        shell: pwsh
+        env:
+          PFX_BASE64: ${{ secrets.CLIENT_CODESIGN_PFX_BASE64 }}
+          MANIFEST_KEY: ${{ secrets.CLIENT_MANIFEST_SIGNING_KEY_PEM }}
+          WATCHER_ENDPOINT: ${{ vars.CLIENT_WATCHER_ENDPOINT }}
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "client-codesign.pfx"
+          $manifestKey = Join-Path $env:RUNNER_TEMP "client-manifest-key.pem"
+          $manifestPublicKey = Join-Path $env:RUNNER_TEMP "client-manifest-public.pem"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
+          [IO.File]::WriteAllText($manifestKey, $env:MANIFEST_KEY, [Text.UTF8Encoding]::new($false))
+          & "C:\Program Files\Git\usr\bin\openssl.exe" pkey -in $manifestKey -pubout -out $manifestPublicKey
+          if ($LASTEXITCODE -ne 0) { throw "Manifest public-key derivation failed." }
+          $watcher = [Uri]$env:WATCHER_ENDPOINT
+          if (-not $watcher.IsAbsoluteUri -or $watcher.Scheme -ne 'https' -or
+              -not [string]::IsNullOrEmpty($watcher.UserInfo) -or $watcher.AbsolutePath -ne '/' -or
+              -not [string]::IsNullOrEmpty($watcher.Query) -or -not [string]::IsNullOrEmpty($watcher.Fragment)) {
+            throw "CLIENT_WATCHER_ENDPOINT must be an HTTPS origin without credentials or a path."
+          }
+          $publicKey = (Get-Content -LiteralPath $manifestPublicKey -Raw).Trim() -replace "`r?`n", '\n'
+          $runtimeConfig = @(
+            "LOKI_WATCHER_ENDPOINT=$($watcher.AbsoluteUri.TrimEnd('/'))"
+            "LOKI_WATCHER_SNI=$($watcher.DnsSafeHost)"
+            "LOKI_TELEMETRY_ENDPOINT=$($watcher.AbsoluteUri.TrimEnd('/'))"
+            "LOKI_TELEMETRY_SNI=$($watcher.DnsSafeHost)"
+            "LOKI_UPDATE_REPOSITORY=${{ github.repository }}"
+            "LOKI_UPDATE_MANIFEST_URL=https://github.com/${{ github.repository }}/releases/latest/download/manifest.json"
+            "LOKI_UPDATE_FALLBACK_MANIFEST_URL=$($watcher.AbsoluteUri.TrimEnd('/'))/manifest.json"
+            "LOKI_UPDATE_CHANNEL=stable"
+            "LOKI_UPDATE_PUBLIC_KEY_PEM=$publicKey"
+            "LOKI_UPDATE_REQUIRE_MANIFEST_SIGNATURE=true"
+          ) -join "`n"
+          [IO.File]::WriteAllText("win/src/Client.App.Win/loki.env", $runtimeConfig + "`n", [Text.UTF8Encoding]::new($false))
+          "pfx=$pfx" >> $env:GITHUB_OUTPUT
+          "manifest_key=$manifestKey" >> $env:GITHUB_OUTPUT
+      - name: Restore, build and test exact tag
+        working-directory: win
+        shell: pwsh
+        run: |
+          dotnet restore Client.sln --locked-mode -p:TrafficLabSourceRoot="$env:GITHUB_WORKSPACE\traffic-lab\src\TrafficLab.ProfileRunner"
+          dotnet build Client.sln --no-restore -c Release -p:TreatWarningsAsErrors=true -p:TrafficLabSourceRoot="$env:GITHUB_WORKSPACE\traffic-lab\src\TrafficLab.ProfileRunner"
+          dotnet test Client.sln --no-build --no-restore -c Release -p:TrafficLabSourceRoot="$env:GITHUB_WORKSPACE\traffic-lab\src\TrafficLab.ProfileRunner"
+      - name: Publish client once
+        working-directory: win
+        shell: pwsh
+        run: >-
+          dotnet publish src/Client.App.Win/Client.App.Win.csproj --no-restore -c Release -r win-x64
+          --self-contained true -p:PublishSingleFile=false -p:TrafficLabSourceRoot="$env:GITHUB_WORKSPACE\traffic-lab\src\TrafficLab.ProfileRunner"
+          -o artifacts/publish/win-x64
+      - name: Sign application binary
+        shell: pwsh
+        env:
+          PFX_PASSWORD: ${{ secrets.CLIENT_CODESIGN_PASSWORD }}
+        run: |
+          $signtool = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter signtool.exe -Recurse |
+            Where-Object FullName -Match '\\x64\\signtool\.exe$' | Sort-Object FullName -Descending | Select-Object -First 1).FullName
+          if (-not $signtool) { throw "signtool.exe was not found." }
+          & $signtool sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f "${{ steps.signing.outputs.pfx }}" /p $env:PFX_PASSWORD win/artifacts/publish/win-x64/Client.App.Win.exe
+          if ($LASTEXITCODE -ne 0) { throw "Application Authenticode signing failed." }
+      - name: Build installer
+        working-directory: win
+        shell: pwsh
+        run: |
+          $env:PATH += ";${env:ProgramFiles(x86)}\Inno Setup 6"
+          ./scripts/package-inno.ps1
+      - name: Sign installer
+        shell: pwsh
+        env:
+          PFX_PASSWORD: ${{ secrets.CLIENT_CODESIGN_PASSWORD }}
+        run: |
+          $signtool = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter signtool.exe -Recurse |
+            Where-Object FullName -Match '\\x64\\signtool\.exe$' | Sort-Object FullName -Descending | Select-Object -First 1).FullName
+          $installer = Get-Item "win/artifacts/installer/LokiClientSetup-${{ steps.version.outputs.value }}-win-x64.exe"
+          & $signtool sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f "${{ steps.signing.outputs.pfx }}" /p $env:PFX_PASSWORD $installer.FullName
+          if ($LASTEXITCODE -ne 0) { throw "Installer Authenticode signing failed." }
+      - name: Build and sign release contract
+        working-directory: win
+        shell: pwsh
+        run: |
+          $env:PATH += ";C:\Program Files\Git\usr\bin"
+          $watcher = [uri]"${{ vars.CLIENT_WATCHER_ENDPOINT }}"
+          ./scripts/prepare-release.ps1 `
+            -Repository "${{ github.repository }}" `
+            -WatcherEndpoint $watcher.AbsoluteUri.TrimEnd('/') `
+            -WatcherSni $watcher.DnsSafeHost `
+            -ManifestSigningPrivateKeyPath "${{ steps.signing.outputs.manifest_key }}"
+      - name: Verify signatures and release identity
+        shell: pwsh
+        run: |
+          $appSignature = Get-AuthenticodeSignature win/artifacts/publish/win-x64/Client.App.Win.exe
+          $installerSignature = Get-AuthenticodeSignature "win/artifacts/installer/LokiClientSetup-${{ steps.version.outputs.value }}-win-x64.exe"
+          if ($appSignature.Status -ne 'Valid' -or $installerSignature.Status -ne 'Valid') { throw "Authenticode verification failed." }
+          $manifest = Get-Content win/artifacts/release/manifest.json -Raw | ConvertFrom-Json
+          if ($manifest.schemaVersion -ne 2 -or $manifest.productRole -ne 'vpn-enus-windows-client' -or
+              $manifest.runtime -ne 'win-x64' -or $manifest.version -ne '${{ steps.version.outputs.value }}' -or
+              $manifest.minimumVersion -ne '0.1.68' -or
+              $manifest.repository -ne '${{ github.repository }}' -or $manifest.installer.bytes -le 0) {
+            throw "Release manifest identity is invalid."
+          }
+          $publicKey = Join-Path $env:RUNNER_TEMP manifest-public.pem
+          $signature = Join-Path $env:RUNNER_TEMP manifest-signature.bin
+          & "C:\Program Files\Git\usr\bin\openssl.exe" pkey -in "${{ steps.signing.outputs.manifest_key }}" -pubout -out $publicKey
+          [IO.File]::WriteAllBytes($signature, [Convert]::FromBase64String((Get-Content win/artifacts/release/manifest.json.sig -Raw).Trim()))
+          & "C:\Program Files\Git\usr\bin\openssl.exe" dgst -sha256 -verify $publicKey -signature $signature win/artifacts/release/manifest.json
+          if ($LASTEXITCODE -ne 0) { throw "Detached manifest signature verification failed." }
+      - name: Scan final client artifacts for secrets and high-risk files
+        shell: pwsh
+        run: ./win/scripts/verify-release-artifacts.ps1
+      - name: Publish immutable tag release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view $env:GITHUB_REF_NAME *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $env:GITHUB_REF_NAME --verify-tag --title "Cake Proxy VPN ${{ steps.version.outputs.value }}" --generate-notes
+          }
+          gh release upload $env:GITHUB_REF_NAME win/artifacts/release/* --clobber
+      - name: Remove ephemeral signing material
+        if: always()
+        shell: pwsh
+        run: |
+          Remove-Item -LiteralPath "${{ steps.signing.outputs.pfx }}" -Force -ErrorAction SilentlyContinue
+          Remove-Item -LiteralPath "${{ steps.signing.outputs.manifest_key }}" -Force -ErrorAction SilentlyContinue
+          Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP "client-manifest-public.pem") -Force -ErrorAction SilentlyContinue
+          Remove-Item -LiteralPath win/src/Client.App.Win/loki.env -Force -ErrorAction SilentlyContinue
