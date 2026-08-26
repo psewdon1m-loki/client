@@ -62,17 +62,24 @@ Install or verify:
 - Inno Setup 6 with `ISCC.exe` available in `PATH`.
 - Git LFS configured for the client repository.
 - Access to the GitHub repository `psewdon1m-loki/client`.
-- Production Authenticode certificate and timestamp service access.
+- Production Authenticode certificate and timestamp service access when
+  `CLIENT_AUTHENTICODE_MODE=signed`.
 - RSA private key for detached `manifest.json` signing.
 
 The tag workflow requires these repository settings:
 
 ```text
-secret CLIENT_CODESIGN_PFX_BASE64
-secret CLIENT_CODESIGN_PASSWORD
 secret CLIENT_MANIFEST_SIGNING_KEY_PEM
+variable CLIENT_AUTHENTICODE_MODE=unsigned|signed
 variable CLIENT_WATCHER_ENDPOINT=https://<production-watcher-origin>
 ```
+
+`CLIENT_CODESIGN_PFX_BASE64` and `CLIENT_CODESIGN_PASSWORD` are additionally
+required only in `signed` mode. `unsigned` is an explicit temporary release
+mode: the application and installer must both verify as `NotSigned`, while the
+detached manifest signature, per-asset SHA-256 values and all other release
+gates remain mandatory. Manual installation in this mode can show Windows
+SmartScreen and `Unknown publisher` warnings.
 
 The workflow derives the public manifest key from the private key and creates
 the ignored `loki.env` before build. A production tag therefore cannot silently
@@ -98,15 +105,15 @@ src\Client.App.Win\loki.env
 Production example:
 
 ```env
-LOKI_WATCHER_ENDPOINT=https://cake.shmoza.net
-LOKI_WATCHER_SNI=cake.shmoza.net
-LOKI_TELEMETRY_ENDPOINT=https://cake.shmoza.net
-LOKI_TELEMETRY_SNI=cake.shmoza.net
+LOKI_WATCHER_ENDPOINT=https://cakeproject.shmoza.net
+LOKI_WATCHER_SNI=cakeproject.shmoza.net
+LOKI_TELEMETRY_ENDPOINT=https://cakeproject.shmoza.net
+LOKI_TELEMETRY_SNI=cakeproject.shmoza.net
 LOKI_TELEMETRY_UPLOAD_INTERVAL_MINUTES=60
 LOKI_TELEMETRY_COMMAND_POLL_SECONDS=300
 LOKI_UPDATE_REPOSITORY=psewdon1m-loki/client
 LOKI_UPDATE_MANIFEST_URL=https://github.com/psewdon1m-loki/client/releases/latest/download/manifest.json
-LOKI_UPDATE_FALLBACK_MANIFEST_URL=https://cake.shmoza.net/manifest.json
+LOKI_UPDATE_FALLBACK_MANIFEST_URL=https://cakeproject.shmoza.net/manifest.json
 LOKI_UPDATE_CHANNEL=stable
 LOKI_UPDATE_CHECK_INTERVAL_MINUTES=360
 LOKI_UPDATE_PUBLIC_KEY_PEM=<matching RSA public key in PEM form>
@@ -208,8 +215,8 @@ Repository:      psewdon1m-loki/client
 Channel:         stable
 Runtime:         win-x64
 MinimumVersion:  0.1.68
-WatcherEndpoint: https://cake.shmoza.net
-WatcherSni:      cake.shmoza.net
+WatcherEndpoint: https://cakeproject.shmoza.net
+WatcherSni:      cakeproject.shmoza.net
 Rule sets:       russia-smart, global, whitelist, blacklist
 ```
 
@@ -223,8 +230,8 @@ Override when needed:
 powershell -ExecutionPolicy Bypass -File .\scripts\prepare-release.ps1 `
   -Repository "psewdon1m-loki/client" `
   -Channel "stable" `
-  -WatcherEndpoint "https://cake.shmoza.net" `
-  -WatcherSni "cake.shmoza.net"
+  -WatcherEndpoint "https://cakeproject.shmoza.net" `
+  -WatcherSni "cakeproject.shmoza.net"
 ```
 
 Output:
@@ -349,7 +356,7 @@ Watcher is the primary source of update truth in production. After the GitHub
 Release is published, verify:
 
 ```text
-https://cake.shmoza.net/manifest.json
+https://cakeproject.shmoza.net/manifest.json
 ```
 
 When a manifest public key is configured in Watcher, also verify
@@ -507,8 +514,9 @@ Before announcing a production release:
 - `prepare-release.ps1` passed.
 - `verify-release-artifacts.ps1` passed for the final publish and release trees.
 - All files from `artifacts\release` uploaded to GitHub Release.
-- Client executable and installer have valid production Authenticode
-  signatures.
+- Client executable and installer match `CLIENT_AUTHENTICODE_MODE`: valid
+  production Authenticode signatures in `signed` mode, or explicitly
+  `NotSigned` in temporary `unsigned` mode.
 - `manifest.json.sig` validates against the public key distributed by Watcher.
 - GitHub Release tag is `v<version>`.
 - Published manifest URLs return HTTP 200.

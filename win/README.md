@@ -68,13 +68,13 @@ src\Client.App.Win\loki.env
 Example:
 
 ```env
-LOKI_WATCHER_ENDPOINT=https://cake.shmoza.net
-LOKI_WATCHER_SNI=cake.shmoza.net
-LOKI_TELEMETRY_ENDPOINT=https://cake.shmoza.net
-LOKI_TELEMETRY_SNI=cake.shmoza.net
+LOKI_WATCHER_ENDPOINT=https://cakeproject.shmoza.net
+LOKI_WATCHER_SNI=cakeproject.shmoza.net
+LOKI_TELEMETRY_ENDPOINT=https://cakeproject.shmoza.net
+LOKI_TELEMETRY_SNI=cakeproject.shmoza.net
 LOKI_UPDATE_REPOSITORY=psewdon1m-loki/client
 LOKI_UPDATE_MANIFEST_URL=https://github.com/psewdon1m-loki/client/releases/latest/download/manifest.json
-LOKI_UPDATE_FALLBACK_MANIFEST_URL=https://cake.shmoza.net/manifest.json
+LOKI_UPDATE_FALLBACK_MANIFEST_URL=https://cakeproject.shmoza.net/manifest.json
 LOKI_UPDATE_CHANNEL=stable
 LOKI_UPDATE_CHECK_INTERVAL_MINUTES=360
 LOKI_UPDATE_PUBLIC_KEY_PEM=<matching RSA public key in PEM form>
@@ -212,14 +212,16 @@ uncommitted sibling checkout.
 
 `.github/workflows/release.yml` runs only for exact `vX.Y.Z` tags. It validates
 the tag against both project and installer versions, rebuilds and tests that
-tag, requires production signing secrets, Authenticode-signs the app and
-installer, creates and verifies the detached manifest signature, and uploads
-the exact artifacts that were checked. Before upload it also scans both publish
-and release trees, including zip members, for private keys, concrete
-subscription bearers and high-risk local state files.
-It also requires the repository variable `CLIENT_WATCHER_ENDPOINT`, derives
-the public manifest key from the release private key, and materializes a
-fail-closed production `loki.env` before compilation.
+tag, creates and verifies the detached manifest signature, and uploads the exact
+artifacts that were checked. `CLIENT_AUTHENTICODE_MODE=signed` additionally
+requires the production PFX secrets and Authenticode-signs the app and
+installer; explicit temporary `unsigned` mode instead requires both executables
+to verify as `NotSigned`. Before upload the workflow scans both publish and
+release trees, including zip members, for private keys, concrete subscription
+bearers and high-risk local state files. It also requires the repository
+variable `CLIENT_WATCHER_ENDPOINT`, derives the public manifest key from the
+release private key, and materializes a fail-closed production `loki.env` before
+compilation.
 
 ## Accepted temporary security exceptions
 

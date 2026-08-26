@@ -63,7 +63,7 @@ public sealed class SubscriptionParserTests
         });
 
         var result = await new SubscriptionClient(new HttpClient(handler))
-            .FetchManagedAsync("https://cake.shmoza.net/sub/token");
+            .FetchManagedAsync("https://cakeproject.shmoza.net/sub/token");
 
         Assert.True(result.Success, result.Message);
         Assert.NotNull(result.Value);

@@ -50,32 +50,36 @@ jobs:
       - name: Repository and secret guard
         shell: pwsh
         run: ./win/scripts/verify-repository.ps1
-      - name: Require release signing secrets
+      - name: Require release signing policy
         shell: pwsh
         env:
+          AUTHENTICODE_MODE: ${{ vars.CLIENT_AUTHENTICODE_MODE }}
           PFX_BASE64: ${{ secrets.CLIENT_CODESIGN_PFX_BASE64 }}
           PFX_PASSWORD: ${{ secrets.CLIENT_CODESIGN_PASSWORD }}
           MANIFEST_KEY: ${{ secrets.CLIENT_MANIFEST_SIGNING_KEY_PEM }}
           WATCHER_ENDPOINT: ${{ vars.CLIENT_WATCHER_ENDPOINT }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:PFX_BASE64) -or
-              [string]::IsNullOrWhiteSpace($env:PFX_PASSWORD) -or
-              [string]::IsNullOrWhiteSpace($env:MANIFEST_KEY) -or
-              [string]::IsNullOrWhiteSpace($env:WATCHER_ENDPOINT)) {
-            throw "Production release requires Authenticode/manifest signing secrets and CLIENT_WATCHER_ENDPOINT."
+          if ($env:AUTHENTICODE_MODE -notin @('signed', 'unsigned')) {
+            throw "CLIENT_AUTHENTICODE_MODE must be exactly 'signed' or 'unsigned'."
           }
-      - name: Materialize signing keys and fail-closed runtime policy
+          if ([string]::IsNullOrWhiteSpace($env:MANIFEST_KEY) -or
+              [string]::IsNullOrWhiteSpace($env:WATCHER_ENDPOINT)) {
+            throw "Production release requires CLIENT_MANIFEST_SIGNING_KEY_PEM and CLIENT_WATCHER_ENDPOINT."
+          }
+          if ($env:AUTHENTICODE_MODE -eq 'signed' -and
+              ([string]::IsNullOrWhiteSpace($env:PFX_BASE64) -or
+               [string]::IsNullOrWhiteSpace($env:PFX_PASSWORD))) {
+            throw "Signed Authenticode mode requires CLIENT_CODESIGN_PFX_BASE64 and CLIENT_CODESIGN_PASSWORD."
+          }
+      - name: Materialize manifest signing key and fail-closed runtime policy
         id: signing
         shell: pwsh
         env:
-          PFX_BASE64: ${{ secrets.CLIENT_CODESIGN_PFX_BASE64 }}
           MANIFEST_KEY: ${{ secrets.CLIENT_MANIFEST_SIGNING_KEY_PEM }}
           WATCHER_ENDPOINT: ${{ vars.CLIENT_WATCHER_ENDPOINT }}
         run: |
-          $pfx = Join-Path $env:RUNNER_TEMP "client-codesign.pfx"
           $manifestKey = Join-Path $env:RUNNER_TEMP "client-manifest-key.pem"
           $manifestPublicKey = Join-Path $env:RUNNER_TEMP "client-manifest-public.pem"
-          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
           [IO.File]::WriteAllText($manifestKey, $env:MANIFEST_KEY, [Text.UTF8Encoding]::new($false))
           & "C:\Program Files\Git\usr\bin\openssl.exe" pkey -in $manifestKey -pubout -out $manifestPublicKey
           if ($LASTEXITCODE -ne 0) { throw "Manifest public-key derivation failed." }
@@ -99,7 +103,6 @@ jobs:
             "LOKI_UPDATE_REQUIRE_MANIFEST_SIGNATURE=true"
           ) -join "`n"
           [IO.File]::WriteAllText("win/src/Client.App.Win/loki.env", $runtimeConfig + "`n", [Text.UTF8Encoding]::new($false))
-          "pfx=$pfx" >> $env:GITHUB_OUTPUT
           "manifest_key=$manifestKey" >> $env:GITHUB_OUTPUT
       - name: Restore, build and test exact tag
         working-directory: win
@@ -116,14 +119,18 @@ jobs:
           --self-contained true -p:PublishSingleFile=false -p:TrafficLabSourceRoot="$env:GITHUB_WORKSPACE\traffic-lab\src\TrafficLab.ProfileRunner"
           -o artifacts/publish/win-x64
       - name: Sign application binary
+        if: vars.CLIENT_AUTHENTICODE_MODE == 'signed'
         shell: pwsh
         env:
+          PFX_BASE64: ${{ secrets.CLIENT_CODESIGN_PFX_BASE64 }}
           PFX_PASSWORD: ${{ secrets.CLIENT_CODESIGN_PASSWORD }}
         run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "client-codesign.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
           $signtool = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter signtool.exe -Recurse |
             Where-Object FullName -Match '\\x64\\signtool\.exe$' | Sort-Object FullName -Descending | Select-Object -First 1).FullName
           if (-not $signtool) { throw "signtool.exe was not found." }
-          & $signtool sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f "${{ steps.signing.outputs.pfx }}" /p $env:PFX_PASSWORD win/artifacts/publish/win-x64/Client.App.Win.exe
+          & $signtool sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f $pfx /p $env:PFX_PASSWORD win/artifacts/publish/win-x64/Client.App.Win.exe
           if ($LASTEXITCODE -ne 0) { throw "Application Authenticode signing failed." }
       - name: Build installer
         working-directory: win
@@ -132,6 +139,7 @@ jobs:
           $env:PATH += ";${env:ProgramFiles(x86)}\Inno Setup 6"
           ./scripts/package-inno.ps1
       - name: Sign installer
+        if: vars.CLIENT_AUTHENTICODE_MODE == 'signed'
         shell: pwsh
         env:
           PFX_PASSWORD: ${{ secrets.CLIENT_CODESIGN_PASSWORD }}
@@ -139,7 +147,8 @@ jobs:
           $signtool = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Filter signtool.exe -Recurse |
             Where-Object FullName -Match '\\x64\\signtool\.exe$' | Sort-Object FullName -Descending | Select-Object -First 1).FullName
           $installer = Get-Item "win/artifacts/installer/LokiClientSetup-${{ steps.version.outputs.value }}-win-x64.exe"
-          & $signtool sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f "${{ steps.signing.outputs.pfx }}" /p $env:PFX_PASSWORD $installer.FullName
+          $pfx = Join-Path $env:RUNNER_TEMP "client-codesign.pfx"
+          & $signtool sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f $pfx /p $env:PFX_PASSWORD $installer.FullName
           if ($LASTEXITCODE -ne 0) { throw "Installer Authenticode signing failed." }
       - name: Build and sign release contract
         working-directory: win
@@ -157,7 +166,18 @@ jobs:
         run: |
           $appSignature = Get-AuthenticodeSignature win/artifacts/publish/win-x64/Client.App.Win.exe
           $installerSignature = Get-AuthenticodeSignature "win/artifacts/installer/LokiClientSetup-${{ steps.version.outputs.value }}-win-x64.exe"
-          if ($appSignature.Status -ne 'Valid' -or $installerSignature.Status -ne 'Valid') { throw "Authenticode verification failed." }
+          $authenticodeMode = '${{ vars.CLIENT_AUTHENTICODE_MODE }}'
+          if ($authenticodeMode -eq 'signed') {
+            if ($appSignature.Status -ne 'Valid' -or $installerSignature.Status -ne 'Valid') {
+              throw "Authenticode verification failed in signed mode."
+            }
+          } elseif ($authenticodeMode -eq 'unsigned') {
+            if ($appSignature.Status -ne 'NotSigned' -or $installerSignature.Status -ne 'NotSigned') {
+              throw "Unsigned mode requires both release executables to be explicitly unsigned."
+            }
+          } else {
+            throw "Unsupported Authenticode mode: $authenticodeMode"
+          }
           $manifest = Get-Content win/artifacts/release/manifest.json -Raw | ConvertFrom-Json
           if ($manifest.schemaVersion -ne 2 -or $manifest.productRole -ne 'vpn-enus-windows-client' -or
               $manifest.runtime -ne 'win-x64' -or $manifest.version -ne '${{ steps.version.outputs.value }}' -or
@@ -188,7 +208,7 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          Remove-Item -LiteralPath "${{ steps.signing.outputs.pfx }}" -Force -ErrorAction SilentlyContinue
-          Remove-Item -LiteralPath "${{ steps.signing.outputs.manifest_key }}" -Force -ErrorAction SilentlyContinue
+          Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP "client-codesign.pfx") -Force -ErrorAction SilentlyContinue
+          Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP "client-manifest-key.pem") -Force -ErrorAction SilentlyContinue
           Remove-Item -LiteralPath (Join-Path $env:RUNNER_TEMP "client-manifest-public.pem") -Force -ErrorAction SilentlyContinue
           Remove-Item -LiteralPath win/src/Client.App.Win/loki.env -Force -ErrorAction SilentlyContinue

@@ -6,8 +6,8 @@ param(
     [string]$InstallerDirectory = "artifacts/installer",
     [string]$ReleaseDirectory = "artifacts/release",
     [string[]]$RuleSetIds = @("russia-smart", "global", "whitelist", "blacklist"),
-    [string]$WatcherEndpoint = "https://cake.shmoza.net",
-    [string]$WatcherSni = "cake.shmoza.net",
+    [string]$WatcherEndpoint = "https://cakeproject.shmoza.net",
+    [string]$WatcherSni = "cakeproject.shmoza.net",
     [string]$ManifestSigningPrivateKeyPath = ""
 )
 
